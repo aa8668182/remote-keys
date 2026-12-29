@@ -1,0 +1,10 @@
+# RemoteKeys: grant the logged-in user access to supported remotes and uinput.
+# Must be installed with a number below 73 so that uaccess takes effect.
+
+# Beauty-R1
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Beauty-R1*", TAG+="uaccess"
+
+# Add other remotes here, for example:
+# SUBSYSTEM=="input", KERNEL=="event*", ATTRS{id/vendor}=="1234", ATTRS{id/product}=="5678", TAG+="uaccess"
+
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

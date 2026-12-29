@@ -1,0 +1,272 @@
+[
+ {
+  "id": "niri",
+  "name": "niri",
+  "platforms": [
+   "linux"
+  ],
+  "bindings": {
+   "up": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "up"
+     ]
+    }
+   },
+   "down": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "down"
+     ]
+    }
+   },
+   "left": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "left"
+     ]
+    }
+   },
+   "right": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "right"
+     ]
+    }
+   },
+   "center": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "space"
+     ]
+    }
+   },
+   "back": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "esc"
+     ]
+    }
+   },
+   "media": {
+    "click": {
+     "type": "alternate",
+     "actions": [
+      {
+       "type": "key",
+       "keys": [
+        "meta",
+        "left"
+       ]
+      },
+      {
+       "type": "key",
+       "keys": [
+        "meta",
+        "right"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "id": "video",
+  "name": "短视频",
+  "bindings": {
+   "up": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "up"
+     ]
+    }
+   },
+   "down": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "down"
+     ]
+    }
+   },
+   "left": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "left"
+     ]
+    }
+   },
+   "right": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "right"
+     ]
+    }
+   },
+   "center": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "space"
+     ]
+    }
+   },
+   "back": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "esc"
+     ]
+    }
+   },
+   "media": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "mute"
+     ]
+    },
+    "double": {
+     "type": "profile",
+     "target": "next"
+    }
+   }
+  }
+ },
+ {
+  "id": "slides",
+  "name": "演示翻页",
+  "bindings": {
+   "up": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "pageup"
+     ]
+    }
+   },
+   "down": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "pagedown"
+     ]
+    }
+   },
+   "left": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "left"
+     ]
+    }
+   },
+   "right": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "right"
+     ]
+    }
+   },
+   "center": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "f5"
+     ]
+    }
+   },
+   "back": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "esc"
+     ]
+    }
+   },
+   "media": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "b"
+     ]
+    },
+    "double": {
+     "type": "profile",
+     "target": "next"
+    }
+   }
+  }
+ },
+ {
+  "id": "media",
+  "name": "媒体控制",
+  "bindings": {
+   "up": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "volumeup"
+     ]
+    }
+   },
+   "down": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "volumedown"
+     ]
+    }
+   },
+   "left": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "previoussong"
+     ]
+    }
+   },
+   "right": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "nextsong"
+     ]
+    }
+   },
+   "center": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "playpause"
+     ]
+    }
+   },
+   "back": {
+    "click": {
+     "type": "key",
+     "keys": [
+      "mute"
+     ]
+    }
+   },
+   "media": {
+    "click": {
+     "type": "profile",
+     "target": "next"
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "remote-keys"
+version = "0.1.0"
+description = "Turn a Bluetooth clicker remote into a cross-platform shortcut controller"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6-Essentials>=6.6",
+    "evdev>=1.6; sys_platform == 'linux'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pyinstaller>=6.5"]
+
+[project.gui-scripts]
+remote-keys = "remote_keys.__main__:main"
+
+[tool.setuptools]
+packages = ["remote_keys", "remote_keys.core", "remote_keys.backends", "remote_keys.ui"]
+
+[tool.setuptools.package-data]
+remote_keys = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

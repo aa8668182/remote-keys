@@ -1,0 +1,279 @@
+[
+ {
+  "id": "beauty-r1",
+  "name": "Beauty-R1",
+  "match": {
+   "names": [
+    "beauty-r1"
+   ],
+   "ids": [
+    "0e05:0a00"
+   ]
+  },
+  "spike": 1000,
+  "legacy_offsets": [
+   [
+    0,
+    0
+   ]
+  ],
+  "buttons": [
+   {
+    "id": "up",
+    "label": "上",
+    "slot": "up",
+    "hold": "native"
+   },
+   {
+    "id": "down",
+    "label": "下",
+    "slot": "down",
+    "hold": "native"
+   },
+   {
+    "id": "left",
+    "label": "左",
+    "slot": "left",
+    "hold": "native"
+   },
+   {
+    "id": "right",
+    "label": "右",
+    "slot": "right",
+    "hold": "native"
+   },
+   {
+    "id": "center",
+    "label": "确认",
+    "slot": "center",
+    "hold": "none"
+   },
+   {
+    "id": "back",
+    "label": "侧键",
+    "slot": "side",
+    "hold": "none"
+   },
+   {
+    "id": "media",
+    "label": "功能键",
+    "slot": "wide",
+    "hold": "none"
+   }
+  ],
+  "rules": [
+   {
+    "button": "back",
+    "type": "rel",
+    "pre": [
+     180,
+     -191
+    ],
+    "drag": [
+     0,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "up",
+    "type": "rel",
+    "pre": [
+     160,
+     -541
+    ],
+    "drag": [
+     0,
+     320
+    ],
+    "tol": 20
+   },
+   {
+    "button": "up",
+    "type": "rel",
+    "pre": [
+     160,
+     -541
+    ],
+    "tol": 20
+   },
+   {
+    "button": "up",
+    "type": "rel",
+    "drag": [
+     0,
+     320
+    ],
+    "tol": 20
+   },
+   {
+    "button": "down",
+    "type": "rel",
+    "pre": [
+     160,
+     -221
+    ],
+    "drag": [
+     2,
+     -267
+    ],
+    "tol": 20
+   },
+   {
+    "button": "down",
+    "type": "rel",
+    "pre": [
+     160,
+     -221
+    ],
+    "tol": 20
+   },
+   {
+    "button": "down",
+    "type": "rel",
+    "drag": [
+     2,
+     -267
+    ],
+    "tol": 20
+   },
+   {
+    "button": "left",
+    "type": "rel",
+    "pre": [
+     40,
+     280
+    ],
+    "drag": [
+     450,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "left",
+    "type": "rel",
+    "pre": [
+     40,
+     280
+    ],
+    "tol": 20
+   },
+   {
+    "button": "left",
+    "type": "rel",
+    "drag": [
+     450,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "right",
+    "type": "rel",
+    "pre": [
+     -82,
+     280
+    ],
+    "drag": [
+     -450,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "right",
+    "type": "rel",
+    "pre": [
+     -82,
+     280
+    ],
+    "tol": 20
+   },
+   {
+    "button": "right",
+    "type": "rel",
+    "drag": [
+     -450,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "center",
+    "type": "rel",
+    "pre": [
+     160,
+     -381
+    ],
+    "drag": [
+     0,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "center",
+    "type": "rel",
+    "total": [
+     0,
+     0
+    ],
+    "tol": 0
+   },
+   {
+    "button": "up",
+    "type": "rel",
+    "pre": [
+     160,
+     -541
+    ],
+    "step": [
+     0,
+     48
+    ],
+    "tol": 15,
+    "long": true
+   },
+   {
+    "button": "down",
+    "type": "rel",
+    "pre": [
+     160,
+     -221
+    ],
+    "step": [
+     0,
+     -22
+    ],
+    "tol": 15,
+    "long": true
+   },
+   {
+    "button": "left",
+    "type": "key",
+    "codes": [
+     "volumeup"
+    ],
+    "long": true
+   },
+   {
+    "button": "right",
+    "type": "key",
+    "codes": [
+     "volumedown"
+    ],
+    "long": true
+   },
+   {
+    "button": "media",
+    "type": "key",
+    "codes": [
+     "volumeup",
+     "volumedown"
+    ]
+   }
+  ],
+  "anchored": true
+ }
+]
