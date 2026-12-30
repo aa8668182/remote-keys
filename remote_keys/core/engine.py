@@ -38,6 +38,7 @@ class Engine:
         self.test_mode = False               # decode but do not execute
         self.calibrating: str | None = None  # device key being calibrated
         self.recording: list[InputEvent] | None = None
+        self.report_raw = False
         self.recent: deque[str] = deque(maxlen=200)
         self.current_def: DeviceDef = self.defs[0]
         self.runner = ActionRunner(backend, self.switch_profile, launcher)
@@ -98,6 +99,9 @@ class Engine:
 
     def on_event(self, key, event):
         self._q.put(("event", key, event))
+
+    def on_events(self, key, events):
+        self._q.put(("events", key, events))
 
     # ---- controls --------------------------------------------------
     def observe(self, fn):
@@ -161,6 +165,9 @@ class Engine:
                 kind = item[0]
                 if kind == "event":
                     self._event(item[1], item[2])
+                elif kind == "events":
+                    for event in item[2]:
+                        self._event(item[1], event)
                 elif kind == "devices":
                     self.devices = item[1]
                     self._sync_decoders()
@@ -194,8 +201,11 @@ class Engine:
                     # Record anchored offsets; harmless when the remote never resets.
                     d = DeviceDef(d.id, d.name, spike=d.spike, buttons=d.buttons,
                                   rules=d.rules, offsets=d.offsets, anchored=True)
+                early = None if key == self.calibrating else (
+                    lambda b: self.config.profile.get(b, DOUBLE) is None)
                 self.decoders[key] = Decoder(d, lambda g, b, k=key: self._gesture(k, g, b),
-                                             lambda b: self.config.profile.get(b, LONG) is not None)
+                                             lambda b: self.config.profile.get(b, LONG) is not None,
+                                             early)
                 if d.id != "unknown":
                     self.current_def = d
 
@@ -205,7 +215,7 @@ class Engine:
             return
         if self.recording is not None:
             self.recording.append(e)
-        if e.kind != ev.SYN:
+        if e.kind != ev.SYN and self.report_raw:
             self._notify("raw", e)
         self._dispatch(dec, dec.feed(e))
 

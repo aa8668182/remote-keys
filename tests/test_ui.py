@@ -35,6 +35,26 @@ def win(app, tmp_path):
     w.quitting = True; w.close()
 
 
+def test_unavailable_long_press_is_disabled(win):
+    win.remote.select("center")
+    win._refresh_editor()
+    assert not win.trig_btns["long"].isEnabled()
+    assert not win.trig_clear["long"].isEnabled()
+    assert win.trig_btns["long"].text() == "此键无法长按"
+    assert not win.hold_box.isEnabled()
+    assert [win.hold_box.itemData(i) for i in range(win.hold_box.count())] == ["none"]
+    assert win.trig_btns["click"].isEnabled() and win.trig_btns["double"].isEnabled()
+    win.remote.select("media")
+    win._refresh_editor()
+    assert not win.trig_btns["long"].isEnabled() and not win.hold_box.isEnabled()
+    win.remote.select("up")
+    win._refresh_editor()
+    assert win.trig_btns["long"].isEnabled()
+    assert not win.hold_box.isEnabled()
+    assert win.hold_box.currentData() == "native"
+    assert not win.long_spin.isEnabled()
+
+
 def test_edit_and_persist(win, app, tmp_path):
     assert "已连接" in win.status.text()
     win.remote.select("up")

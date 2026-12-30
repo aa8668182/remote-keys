@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 from statistics import median
 
+from .config import supported_holds
 from .decoder import Button, DeviceDef, Gesture, Matcher, Rule
 
 # Tried in order of robustness: movement while held is independent of history.
@@ -125,3 +126,11 @@ def _inherit_long(d: DeviceDef, base: DeviceDef, samples: dict[str, list[Gesture
             target = mapping[r.button]
             d.rules.append(Rule(target, r.type, r.codes, dict(r.features), r.tol, True))
             d.button(target).hold = "native"
+    for src, target in mapping.items():
+        known_btn, new_btn = base.button(src), d.button(target)
+        if not (known_btn and new_btn):
+            continue
+        holds = supported_holds(base, known_btn)
+        new_btn.holds = holds
+        if new_btn.hold not in holds:
+            new_btn.hold = known_btn.hold if known_btn.hold in holds else "none"

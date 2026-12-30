@@ -113,21 +113,21 @@ class MainWindow(QMainWindow):
         self.key_title = QLabel(); self.key_title.setStyleSheet("font-size:20px;font-weight:600")
         side.addWidget(self.key_title)
         grid = QGridLayout(); side.addLayout(grid)
-        self.trig_btns, self.trig_clear = {}, {}
+        self.trig_btns, self.trig_clear, self.trig_labs = {}, {}, {}
         for row, (t, text) in enumerate(TRIG_LABEL.items()):
-            grid.addWidget(QLabel(text), row, 0)
+            lab = QLabel(text)
+            grid.addWidget(lab, row, 0)
             b = button("", lambda t=t: self._edit(t)); b.setMinimumHeight(40)
             b.setStyleSheet("text-align:left; padding-left:12px")
             c = button("清除", lambda t=t: self._set_action(t, None))
             grid.addWidget(b, row, 1); grid.addWidget(c, row, 2)
-            self.trig_btns[t], self.trig_clear[t] = b, c
+            self.trig_btns[t], self.trig_clear[t], self.trig_labs[t] = b, c, lab
         grid.setColumnStretch(1, 1)
         form = QFormLayout(); side.addLayout(form)
         self.hold_box = QComboBox()
-        for k, v in HOLD_LABEL.items():
-            self.hold_box.addItem(v, k)
         self.hold_box.activated.connect(self._set_hold)
-        form.addRow("长按方式", self.hold_box)
+        self.hold_label = QLabel("长按方式")
+        form.addRow(self.hold_label, self.hold_box)
         self.hint = QLabel(); self.hint.setWordWrap(True); self.hint.setStyleSheet("color:gray")
         side.addWidget(self.hint)
         side.addStretch()
@@ -165,14 +165,31 @@ class MainWindow(QMainWindow):
             return
         self.key_title.setText(b.label)
         p = self.cfg.profile
+        choices = C.supported_holds(d, b)
+        can_long = any(mode != "none" for mode in choices)
         for t in TRIG_LABEL:
             a = p.get(b.id, t)
-            enabled = t != "long" or b.hold != "none"
-            self.trig_btns[t].setText(C.describe_action(a, self.names()) if enabled else "该键未启用长按")
+            enabled = t != "long" or (can_long and b.hold != "none")
+            if t == "long" and not can_long:
+                text = C.describe_action(a, self.names()) + "（无法触发）" if a else "此键无法长按"
+            elif t == "long" and not enabled:
+                text = "该键未启用长按"
+            else:
+                text = C.describe_action(a, self.names())
+            self.trig_labs[t].setEnabled(enabled)
+            self.trig_btns[t].setText(text)
             self.trig_btns[t].setEnabled(enabled)
-            self.trig_clear[t].setEnabled(a is not None)
-        self.hold_box.setCurrentIndex(self.hold_box.findData(b.hold))
-        self.hold_box.setEnabled(b.hold != "native")
+            self.trig_clear[t].setEnabled(enabled and a is not None)
+        self.hold_box.blockSignals(True)
+        self.hold_box.clear()
+        for mode in choices:
+            self.hold_box.addItem(HOLD_LABEL[mode], mode)
+        self.hold_box.setCurrentIndex(max(0, self.hold_box.findData(b.hold if b.hold in choices else "none")))
+        self.hold_box.blockSignals(False)
+        # A single usable mode is shown, but it cannot be changed.
+        hold_editable = len(choices) > 1 and choices != ["none", "native"]
+        self.hold_box.setEnabled(hold_editable)
+        self.hold_label.setEnabled(can_long)
         hints = []
         if p.get(b.id, "double"):
             hints.append(f"已设置双击，单击会延迟约 {self.cfg.settings.double_ms} 毫秒。")
@@ -182,12 +199,17 @@ class MainWindow(QMainWindow):
             hints.append("长按由遥控器固件识别，通常要按住 1 到 2 秒。")
             if any(r.long and r.type == "key" and r.button == b.id for r in d.rules) and p.get(b.id, "long"):
                 hints.append("这个长按与功能键共用信号，启用后功能键的响应会稍有延迟。")
-        if b.hold == "none":
-            hints.append("多数抖音遥控器的按键只发送固定长度的信号。若按住此键会连续触发，可在上方启用长按。")
+        if not can_long:
+            hints.append("这个键没有长按信号，只能设置单击和双击。")
+        elif b.hold == "none":
+            hints.append("若按住此键会持续按下或连续触发，可在上方启用长按。")
         self.hint.setText("\n".join(hints) or "单击会立即响应。")
+        self._refresh_long_setting()
 
     def _edit(self, t):
         b = self._current_button()
+        if t == "long" and (b.hold == "none" or not any(m != "none" for m in C.supported_holds(self.engine.current_def, b))):
+            return
         dlg = ActionDialog(f"{b.label} · {TRIG_LABEL[t]}", self.cfg.profile.get(b.id, t), self.names(), self)
         if dlg.exec():
             self._set_action(t, dlg.result_action)
@@ -201,8 +223,11 @@ class MainWindow(QMainWindow):
 
     def _set_hold(self, i):
         b = self._current_button()
+        mode = self.hold_box.itemData(i)
+        if mode not in C.supported_holds(self.engine.current_def, b):
+            return
         with self.engine.lock:
-            self.cfg.hold_overrides[f"{self.engine.current_def.id}/{b.id}"] = self.hold_box.itemData(i)
+            self.cfg.hold_overrides[f"{self.engine.current_def.id}/{b.id}"] = mode
         self.save(); self.engine.reload_devices(); self._refresh_editor()
 
     def _ask_name(self, title, default):
@@ -395,6 +420,9 @@ class MainWindow(QMainWindow):
             sp = QSpinBox(); sp.setRange(lo, hi); sp.setSingleStep(50); sp.setSuffix(" 毫秒")
             sp.setValue(getattr(s, attr))
             sp.valueChanged.connect(lambda v, a=attr: self._setting(a, v)); form.addRow(text, sp)
+            if attr == "long_ms":
+                self.long_spin = sp
+                self.long_label = form.labelForField(sp)
         if sys.platform == "win32":
             cb = QCheckBox("未安装驱动时使用免驱动模式（实验性，重启程序后生效）")
             cb.setChecked(s.windows_driverless)
@@ -414,6 +442,16 @@ class MainWindow(QMainWindow):
         if path:
             self.dll.setText(path); self._setting("interception_dll", path)
 
+    def _refresh_long_setting(self):
+        if not hasattr(self, "long_spin"):
+            return
+        usable = any("hold" in C.supported_holds(self.engine.current_def, b)
+                     for b in self.engine.current_def.buttons)
+        self.long_spin.setEnabled(usable)
+        if self.long_label:
+            self.long_label.setEnabled(usable)
+        self.long_spin.setToolTip("" if usable else "当前遥控器没有需要按时长判断的长按")
+
     def _setting(self, attr, value):
         with self.engine.lock:
             setattr(self.cfg.settings, attr, value)
@@ -431,6 +469,7 @@ class MainWindow(QMainWindow):
     def _diag_page(self):
         w = QWidget(); lay = QVBoxLayout(w)
         self.show_raw = QCheckBox("显示原始事件"); lay.addWidget(self.show_raw)
+        self.show_raw.toggled.connect(self._set_report_raw)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumBlockCount(2000)
         lay.addWidget(self.log, 1)
         row = QHBoxLayout()
@@ -463,10 +502,12 @@ class MainWindow(QMainWindow):
         self._save_text("导出诊断信息", "remote-keys-diagnostics.txt", diagnostics.report(self.engine))
 
     # ---- events
+    def _set_report_raw(self, on):
+        self.engine.report_raw = bool(on)
+
     def _on_event(self, topic, data):
         if topic == "raw":
-            if self.show_raw.isChecked():
-                self.log.appendPlainText("    " + data.describe())
+            self.log.appendPlainText("    " + data.describe())
         elif topic == "gesture":
             key, g, b = data
             self.log.appendPlainText(f"{g.describe()}  →  {b or '未识别'}")

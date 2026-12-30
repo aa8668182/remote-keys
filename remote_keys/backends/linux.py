@@ -171,10 +171,13 @@ class LinuxBackend(Backend):
                         rescan = True
                         break
                     now = time.monotonic()
+                    events = []
                     for e in batch:
                         out = translate(now, e.type, e.code, e.value)
                         if out:
-                            self.listener.on_event(g.key, out)
+                            events.append(out)
+                    if events:
+                        self.listener.on_events(g.key, events)
                 if rescan and self._running:
                     self._rescan()
                     last_scan = time.monotonic()
@@ -278,11 +281,11 @@ class LinuxBackend(Backend):
         codes = [keys.get(n).linux for n in names]
         for c in codes:
             self._ui.write(EV_KEY, c, 1)
-            self._ui.syn()
+        self._ui.syn()
         time.sleep(0.02)
         for c in reversed(codes):
             self._ui.write(EV_KEY, c, 0)
-            self._ui.syn()
+        self._ui.syn()
 
     def scroll(self, dx, dy):
         if not self._wheel:

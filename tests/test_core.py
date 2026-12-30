@@ -30,15 +30,32 @@ def real_presses(wants_long=None):
 
 
 def test_real_recording():
-    got = real_presses()
     taps = ["up", "up", "down", "down", "right", "right", "left", "left", "center", "center",
-            "media", "media", "media", "center", "right", "left",
-            "down", "up", "up", "right", "center", "left", "down", "up"]
-    assert got[:24] == [(b, False) for b in taps]
-    assert got[24:26] == [("up", True), ("down", True)]
-    assert set(got[26:]) == {("media", False)}
-    assert real_presses(lambda b: True)[24:] == [("up", True), ("down", True),
-                                                 ("right", True), ("left", True)]
+            "back", "back", "media", "media", "media", "back", "center", "right", "left",
+            "down", "up", "up", "right", "center", "left", "back", "down", "up"]
+    got = real_presses()
+    assert got[:28] == [(b, False) for b in taps]
+    held = real_presses(lambda b: True)
+    assert held[:28] == got[:28]
+    assert held[28:] == [("up", True), ("down", True), ("left", True), ("right", True)]
+
+
+def test_early_click_waits_for_a_fresh_position():
+    dec = Decoder(C.builtin_devices()[0], allow_early=lambda b: True)
+    # A fresh corner reset identifies left before the drag finishes.
+    evs = [E(0, "rel", "x", -2047), E(0, "rel", "y", 2047), E(0, "syn"),
+           E(0.03, "rel", "x", 40), E(0.03, "rel", "y", 280), E(0.03, "syn"),
+           E(0.06, "btn", "left", 1), E(0.06, "syn")]
+    got = [p for e in evs for p in dec.feed(e) if p.down]
+    assert [(p.button, p.t) for p in got] == [("left", 0.06)]
+    # The release must not emit the same click again.
+    later = [E(0.10, "rel", "x", 150), E(0.10, "syn"), E(0.14, "btn", "left", 0), E(0.14, "syn")]
+    assert [p for e in later for p in dec.feed(e)] == []
+    # Without a new reset, the previous position is not trusted for an early click.
+    again = [E(1, "btn", "left", 1), E(1, "syn")]
+    assert [p for e in again for p in dec.feed(e) if p.down] == []
+    up = [E(1.05, "rel", "x", 150), E(1.05, "syn"), E(1.1, "btn", "left", 0), E(1.1, "syn")]
+    assert [p.button for e in up for p in dec.feed(e) if p.down] == ["left"]
 
 
 def test_deferred_media_tap():
@@ -48,12 +65,24 @@ def test_deferred_media_tap():
     assert dec.tick(1)[0].button == "media"
 
 
+def test_impossible_hold_override_is_dropped():
+    cfg = C.Config(C.default_profiles("linux"), "niri")
+    cfg.hold_overrides["beauty-r1/center"] = "hold"
+    cfg.hold_overrides["beauty-r1/media"] = "native"
+    center = cfg.all_devices()[0].button("center")
+    media = cfg.all_devices()[0].button("media")
+    assert center.hold == "none" and media.hold == "none"
+    assert "beauty-r1/center" not in cfg.hold_overrides
+    assert C.supported_holds(cfg.all_devices()[0], cfg.all_devices()[0].button("up")) == ["none", "native"]
+
+
 def test_recalibration_keeps_native_long():
     base = C.builtin_devices()[0]
     s = {"a": [Gesture("rel", (160, -541), (0, 320))], "b": [Gesture("rel", (160, -381))]}
     d = build_definition("x", "Beauty-R1", "", [Button("a", "A"), Button("b", "B")], s,
                          anchored=True, base=base)
     assert d.button("a").hold == "native"
+    assert d.button("b").hold == "none" and d.button("b").holds == ["none"]
     assert Matcher(d).find(Gesture("rel", (160, -541), (0, 500), step=(0, 48))).long
 
 
@@ -77,8 +106,8 @@ def test_replay_sample():
     eng.pump()
     sent = [k for _, k in be.sent]
     assert sent[:2] == [("up",), ("up",)]
-    assert sent[10:12] == [("meta", "left"), ("meta", "right")]
-    assert sent[24] == ("f5",) and sent[25] == ("meta", "right")
+    assert sent[12:14] == [("meta", "left"), ("meta", "right")]
+    assert sent[28] == ("f5",) and sent[29] == ("meta", "right")
 
 
 def test_only_known_devices_captured_and_pause():
@@ -234,3 +263,42 @@ def test_migrate_v1():
     d["version"], d["settings"]["double_ms"] = 1, 300
     cfg = C.Config.from_dict(d)
     assert cfg.settings.double_ms == 400
+
+
+def test_check_session_and_media_double():
+    got = []
+    dec = Decoder(C.builtin_devices()[0], wants_long=lambda b: True)
+    for e in load_events((FIX / "beauty_r1_check.jsonl").read_text()):
+        for p in dec.feed(e):
+            if p.down:
+                got.append((p.button, p.long))
+    assert ("left", False) in got and ("right", False) in got
+    assert ("left", True) in got and ("right", True) in got
+    assert ("back", False) in got
+    # Two different volume codes close together are two presses, so the
+    # trigger engine can recognise a double click.
+    eng, be, now = make_engine()
+    eng.config.profile.set("left", "long", {"type": "key", "keys": ["a"]})
+    eng.config.profile.set("right", "long", {"type": "key", "keys": ["c"]})
+    eng.config.profile.set("media", "double", {"type": "key", "keys": ["b"]})
+    fired = []
+    eng.observe(lambda topic, d: fired.append(d[:2]) if topic == "action" else None)
+    evs = [E(1, "key", "volumedown", 1), E(1, "syn"), E(1, "key", "volumedown", 0), E(1, "syn"),
+           E(1.4, "key", "volumeup", 1), E(1.4, "syn"), E(1.4, "key", "volumeup", 0), E(1.4, "syn")]
+    be.feed("dev", evs)
+    now[0] = 1.4
+    eng.pump()
+    assert fired == []
+    now[0] = 2.3
+    eng.pump()
+    assert fired == [("media", "double")]
+    # Only one direction needs a long action; the other volume code is a normal tap.
+    eng, be, now = make_engine()
+    eng.config.profile.set("left", "long", {"type": "key", "keys": ["a"]})
+    eng.config.profile.set("media", "double", {"type": "key", "keys": ["b"]})
+    fired = []
+    eng.observe(lambda topic, d: fired.append(d[:2]) if topic == "action" else None)
+    be.feed("dev", evs)
+    now[0] = 1.4
+    eng.pump()
+    assert fired == [("media", "double")]

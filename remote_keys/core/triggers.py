@@ -55,7 +55,7 @@ class TriggerEngine:
 
     def press(self, b: str, t: float, start: float | None = None):
         """`start` is when a gesture began; the double-click gap is measured up to it."""
-        self.tick(t if start is None else min(start, t))
+        self.tick((t if start is None else min(start, t)) - 1e-4)
         # Another button ends any pending click so actions keep their order.
         for other, o in self.states.items():
             if other != b and o.pending_until is not None:

@@ -52,9 +52,13 @@ class Button:
     label: str
     slot: str = "extra"            # up down left right center side wide extra
     hold: str = "none"             # none | hold | repeat | native
+    holds: list[str] = field(default_factory=list)  # modes this button can actually produce
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "label": self.label, "slot": self.slot, "hold": self.hold}
+        d = {"id": self.id, "label": self.label, "slot": self.slot, "hold": self.hold}
+        if self.holds:
+            d["holds"] = list(self.holds)
+        return d
 
 
 FEATURES = ("drag", "pre", "total", "start", "step")
@@ -155,7 +159,8 @@ class DeviceDef:
     def from_dict(cls, d: dict, builtin: bool = False) -> "DeviceDef":
         match = d.get("match", {})
         buttons = [Button(str(b["id"]), str(b.get("label", b["id"])),
-                          b.get("slot", "extra"), b.get("hold", "none"))
+                          b.get("slot", "extra"), b.get("hold", "none"),
+                          [str(m) for m in b.get("holds", []) if m in ("none", "hold", "repeat", "native")])
                    for b in d.get("buttons", [])]
         known = {b.id for b in buttons}
         rules = [Rule.from_dict(r) for r in d.get("rules", [])]
@@ -221,6 +226,7 @@ class Segmenter:
         self.drag = [0, 0]
         self.step = (0, 0)
         self.saw_spike = False
+        self.pre_fresh = False          # pre was reset by a spike for the gesture now arriving
         self.abs = [0, 0]
         self.has_abs = False
         self.start: Vec = (0, 0)
@@ -252,12 +258,14 @@ class Segmenter:
                     self.saw_spike = True
                     if self.anchored and not self.down:
                         self.pre = [0, 0]
+                        self.pre_fresh = True
                     continue
                 acc = self.drag if self.down else self.pre
                 acc[i] += f.value
                 if self.down:
                     moved[i] += f.value
-                    if math.hypot(*moved) > math.hypot(*self.step):
+                    moved_sq = moved[0] * moved[0] + moved[1] * moved[1]
+                    if moved_sq > self.step[0] * self.step[0] + self.step[1] * self.step[1]:
                         self.step = (moved[0], moved[1])
             elif f.kind == ev.BTN and f.code in ("left", "touch"):
                 if f.value and not self.down:
@@ -269,6 +277,7 @@ class Segmenter:
                     self.down = False
                     out.append(("up", self._gesture(f.t), f.t))
                     self.drag = [0, 0]
+                    self.pre_fresh = False
                     if not (self.anchored and self.saw_spike):
                         self.pre = [0, 0]
             elif f.kind == ev.BTN:
@@ -301,15 +310,17 @@ class Segmenter:
 class Decoder:
     HOLD_GAP = 0.8   # max seconds between repeated key codes of one long press
 
-    def __init__(self, definition: DeviceDef, on_gesture=None, wants_long=None):
+    def __init__(self, definition: DeviceDef, on_gesture=None, wants_long=None, allow_early=None):
         self.definition = definition
         self.matcher = Matcher(definition)
         self.seg = Segmenter(definition.spike, definition.anchored,
                              any(r.long for r in self.matcher.rules))
         self.on_gesture = on_gesture   # callback(gesture, button_or_None)
         self.wants_long = wants_long or (lambda b: False)
+        self.allow_early = allow_early or (lambda b: False)
+        self.pointer_long = {r.button for r in self.matcher.rules if r.long}
         self.held: set[str] = set()
-        self.fired = False             # long press already emitted for this gesture
+        self.fired = False             # click or long press already emitted for this gesture
         self.deferred: tuple[str, float] | None = None
         self.repeating: tuple[str, float] | None = None
 
@@ -321,6 +332,10 @@ class Decoder:
                 continue
             if phase == "down":
                 self.fired = False
+                early = self._early_button(g)
+                if early:
+                    self.fired = True
+                    out += [Press(early, True, t, g, start=t), Press(early, False, t, g)]
             elif phase == "move" and not self.fired:
                 r = self.matcher.find(g, long_only=True)
                 if r:
@@ -339,48 +354,84 @@ class Decoder:
                 self.fired = False
         return out
 
+    def _early_button(self, g: Gesture) -> str | None:
+        """Button known from the pre-press position, before the drag finishes.
+
+        Only used after a fresh corner reset, and only when that position belongs
+        to one button which has no pointer long-press to wait for.
+        """
+        if g.kind != "rel" or not self.seg.pre_fresh:
+            return None
+        found = set()
+        for r in self.matcher.rules:
+            if r.long or "pre" not in r.features:
+                continue
+            if math.dist(r.features["pre"], g.pre) <= r.tol:
+                found.add(r.button)
+        if len(found) != 1:
+            return None
+        button = next(iter(found))
+        if button in self.pointer_long:
+            return None
+        btn = self.definition.button(button)
+        if btn and btn.hold in ("hold", "repeat"):
+            return None
+        if not self.allow_early(button):
+            return None
+        return button
+
     def _key(self, phase, g, t) -> list[Press]:
         b = self.matcher.match(g)
         hold = self.matcher.hold_keys.get(g.code)
+        if phase == "down" and self.deferred and self.deferred[0] != g.code:
+            # A different code arrived: the waiting press was a normal tap.
+            out = self._flush(self.deferred[1])
+        else:
+            out = []
         if hold and self.wants_long(hold):
             if phase != "down":
                 if phase == "up" and self.on_gesture:
                     self.on_gesture(g, hold if self.repeating else b)
-                return []
+                return out
             if self.repeating and self.repeating[0] == g.code:
                 self.repeating = (g.code, t)
-                return []
+                return out
             if self.deferred and self.deferred[0] == g.code:
                 self.deferred, self.repeating = None, (g.code, t)
-                return [Press(hold, True, t, g, long=True)]
-            out = self._flush(t)
+                return out + [Press(hold, True, t, g, long=True)]
             self.repeating = None
             self.deferred = (g.code, t)
             return out
         if phase == "down" and b:
             self.held.add(b)
-            return [Press(b, True, t, g)]
+            return out + [Press(b, True, t, g)]
         if phase == "up":
             if self.on_gesture:
                 self.on_gesture(g, b)
             if b and b in self.held:
                 self.held.discard(b)
-                return [Press(b, False, t, g)]
-        return []
+                return out + [Press(b, False, t, g)]
+        return out
 
     def _flush(self, t) -> list[Press]:
         if not self.deferred:
             return []
-        code, self.deferred = self.deferred[0], None
+        code, when = self.deferred
+        self.deferred = None
         b = self.matcher.keys.get(code)
         g = Gesture("key", code=code)
-        return [Press(b, True, t, g), Press(b, False, t, g)] if b else []
+        # Keep the original press time so a later flush still falls inside the double-click window.
+        return [Press(b, True, when, g, start=when), Press(b, False, when, g)] if b else []
 
     def busy_since(self, now: float) -> float | None:
-        """Start time of a pointer gesture still being received."""
+        """Start time of input that may still become a second click."""
+        starts = []
         if self.seg.down and not self.fired and now - self.seg.t_down < 1.0:
-            return self.seg.t_down
-        return None
+            starts.append(self.seg.t_down)
+        if self.deferred:
+            # A deferred volume code is not classified until HOLD_GAP later.
+            starts.append(self.deferred[1] - 1e-4)
+        return min(starts) if starts else None
 
     def deadline(self) -> float | None:
         return self.deferred[1] + self.HOLD_GAP if self.deferred else None

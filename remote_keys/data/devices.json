@@ -76,6 +76,32 @@
     "tol": 20
    },
    {
+    "button": "back",
+    "type": "rel",
+    "pre": [
+     170,
+     -121
+    ],
+    "drag": [
+     0,
+     0
+    ],
+    "tol": 20
+   },
+   {
+    "button": "back",
+    "type": "rel",
+    "pre": [
+     180,
+     -41
+    ],
+    "drag": [
+     0,
+     0
+    ],
+    "tol": 20
+   },
+   {
     "button": "up",
     "type": "rel",
     "pre": [
@@ -250,7 +276,7 @@
     "long": true
    },
    {
-    "button": "left",
+    "button": "right",
     "type": "key",
     "codes": [
      "volumeup"
@@ -258,7 +284,7 @@
     "long": true
    },
    {
-    "button": "right",
+    "button": "left",
     "type": "key",
     "codes": [
      "volumedown"

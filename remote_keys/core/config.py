@@ -200,7 +200,13 @@ class Config:
         defs = self.devices + builtin_devices()
         for d in defs:
             for b in d.buttons:
-                b.hold = self.hold_overrides.get(f"{d.id}/{b.id}", b.hold)
+                choices = supported_holds(d, b)
+                key = f"{d.id}/{b.id}"
+                mode = self.hold_overrides.get(key, b.hold)
+                if mode not in choices:
+                    mode = b.hold if b.hold in choices else "none"
+                    self.hold_overrides.pop(key, None)
+                b.hold = mode
         return defs
 
     def to_dict(self) -> dict:
@@ -226,6 +232,23 @@ class Config:
                    [DeviceDef.from_dict(x) for x in d.get("devices", [])],
                    {k: v for k, v in d.get("hold_overrides", {}).items()
                     if v in ("none", "hold", "repeat")})
+
+
+def supported_holds(definition: DeviceDef, button) -> list[str]:
+    """Long-press modes this button can produce. Unknown remotes may still try hold or repeat."""
+    if button.holds:
+        modes = [m for m in button.holds if m in ("none", "hold", "repeat", "native")]
+        return modes if "none" in modes else ["none", *modes]
+    modes = ["none"]
+    native = any(r.long and r.button == button.id for r in definition.rules)
+    if native:
+        modes.append("native")
+    if button.hold in ("hold", "repeat"):
+        modes.append(button.hold)
+    elif not definition.builtin and not native:
+        modes.extend(("hold", "repeat"))
+    button.holds = modes
+    return modes
 
 
 def write_json(path: Path, data):
